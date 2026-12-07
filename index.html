@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <!-- Эта строка делает сайт удобным на телефоне -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поиск игр</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🎮 Поиск игр</h1>
+    <!-- Форма поиска по названию -->
+    <form id="search-form">
+      <input id="search-input" type="search" placeholder="Название игры…" autocomplete="off">
+      <button type="submit">Найти</button>
+    </form>
+  </header>
+
+  <main>
+    <!-- Сюда JavaScript добавит кнопки жанров -->
+    <section id="genres" aria-label="Жанры"></section>
+
+    <h2 id="results-title">Популярные игры</h2>
+    <p id="status"></p>
+
+    <!-- Сюда JavaScript добавит карточки игр -->
+    <section id="games"></section>
+
+    <button id="load-more" hidden>Показать ещё</button>
+  </main>
+
+  <footer>
+    Данные об играх: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a>
+  </footer>
+
+  <!-- Сначала ключ, потом основной код -->
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
