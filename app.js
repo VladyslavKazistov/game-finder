@@ -10,6 +10,14 @@ const statusEl = document.getElementById("status");
 const loadMoreBtn = document.getElementById("load-more");
 const searchForm = document.getElementById("search-form");
 const searchInput = document.getElementById("search-input");
+const horrorOnly = document.getElementById("horror-only");
+
+// В RAWG «хоррор» — это не жанр, а тег. Его код: horror
+const HORROR_TAG = "horror";
+
+// Что сейчас показано: заголовок и параметры запроса.
+// Нужно, чтобы при переключении «Только хорроры» перезагрузить тот же раздел.
+let current = null;
 
 // Адрес следующей страницы результатов (RAWG отдаёт игры порциями)
 let nextPageUrl = null;
@@ -34,18 +42,38 @@ async function fetchJson(url) {
 
 // Загружает список жанров и рисует кнопку для каждого
 async function loadGenres() {
+  // Сначала две особые кнопки: хорроры (наш приоритет) и новинки
+  addSectionButton("🎃 Хорроры", true, () => showGames("Новые хорроры", newReleaseParams(), true));
+  addSectionButton("🆕 Новинки", true, () => showGames("Новинки", newReleaseParams()));
+
   const data = await rawg("/genres");
   for (const genre of data.results) {
-    const button = document.createElement("button");
-    button.className = "genre";
-    button.textContent = genre.name;
-    button.addEventListener("click", () => {
-      setActiveGenre(button);
-      searchInput.value = "";
-      showGames("Жанр: " + genre.name, { genres: genre.slug });
-    });
-    genresEl.appendChild(button);
+    addSectionButton(genre.name, false, () => showGames("Жанр: " + genre.name, { genres: genre.slug }));
   }
+}
+
+// Создаёт кнопку раздела (жанр, «Хорроры» или «Новинки»)
+function addSectionButton(text, special, onClick) {
+  const button = document.createElement("button");
+  button.className = special ? "genre special" : "genre";
+  button.textContent = text;
+  button.addEventListener("click", () => {
+    setActiveGenre(button);
+    searchInput.value = "";
+    onClick();
+  });
+  genresEl.appendChild(button);
+  return button;
+}
+
+// Параметры для новинок: игры, вышедшие за последние 3 месяца,
+// самые популярные сверху
+function newReleaseParams() {
+  const today = new Date();
+  const from = new Date();
+  from.setMonth(from.getMonth() - 3);
+  const day = (date) => date.toISOString().slice(0, 10); // формат 2026-12-07
+  return { dates: day(from) + "," + day(today), ordering: "-added" };
 }
 
 // Подсвечивает выбранный жанр
@@ -55,14 +83,21 @@ function setActiveGenre(activeButton) {
   }
 }
 
-// Очищает список и загружает первую порцию игр
-async function showGames(title, params) {
+// Очищает список и загружает первую порцию игр.
+// alwaysHorror = true: раздел «Хорроры», он всегда только про хорроры.
+async function showGames(title, params, alwaysHorror = false) {
+  current = { title, params, alwaysHorror };
+  const query = { page_size: 20, ...params };
+  if (alwaysHorror || horrorOnly.checked) {
+    query.tags = HORROR_TAG;
+    if (!alwaysHorror) title += " · только хорроры";
+  }
   titleEl.textContent = title;
   gamesEl.innerHTML = "";
   loadMoreBtn.hidden = true;
   statusEl.textContent = "Загрузка…";
   try {
-    const data = await rawg("/games", { page_size: 20, ...params });
+    const data = await rawg("/games", query);
     addGames(data);
   } catch (error) {
     statusEl.textContent = "Не удалось загрузить игры. " + error.message;
@@ -130,8 +165,14 @@ searchForm.addEventListener("submit", (event) => {
 
 loadMoreBtn.addEventListener("click", loadMore);
 
-// Старт: жанры и популярные игры
-loadGenres().catch(() => {
-  genresEl.textContent = "Не удалось загрузить жанры. Проверьте ключ в config.js.";
+// Переключатель «Только хорроры»: перезагружаем текущий раздел с ним или без
+horrorOnly.addEventListener("change", () => {
+  if (current) showGames(current.title, current.params, current.alwaysHorror);
 });
-showGames("Популярные игры", { ordering: "-added" });
+
+// Старт: кнопки разделов и новые хорроры на главной
+loadGenres().catch(() => {
+  genresEl.append(" Не удалось загрузить жанры. Проверьте ключ в config.js.");
+});
+setActiveGenre(genresEl.querySelector(".genre"));
+showGames("Новые хорроры", newReleaseParams(), true);

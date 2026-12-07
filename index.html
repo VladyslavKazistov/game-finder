@@ -18,10 +18,16 @@
   </header>
 
   <main>
-    <!-- Сюда JavaScript добавит кнопки жанров -->
+    <!-- Сюда JavaScript добавит кнопки: сначала «Хорроры» и «Новинки», потом жанры -->
     <section id="genres" aria-label="Жанры"></section>
 
-    <h2 id="results-title">Популярные игры</h2>
+    <!-- Переключатель: показывать только хорроры в любом разделе -->
+    <label id="horror-toggle">
+      <input id="horror-only" type="checkbox">
+      👻 Только хорроры
+    </label>
+
+    <h2 id="results-title">Новые хорроры</h2>
     <p id="status"></p>
 
     <!-- Сюда JavaScript добавит карточки игр -->

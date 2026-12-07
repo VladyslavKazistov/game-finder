@@ -61,6 +61,21 @@ main { padding: 16px; max-width: 1100px; margin: 0 auto; }
 
 .genre.active { background: #4f7cff; }
 
+/* Особые кнопки «Хорроры» и «Новинки» */
+.genre.special { background: #5a1f2b; }
+.genre.special.active { background: #c0304a; }
+
+#horror-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+#horror-toggle input { width: 18px; height: 18px; }
+
 /* Сетка карточек: столько колонок, сколько помещается */
 #games {
   display: grid;
