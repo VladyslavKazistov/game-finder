@@ -21,11 +21,25 @@
     <!-- Сюда JavaScript добавит кнопки: сначала «Хорроры» и «Новинки», потом жанры -->
     <section id="genres" aria-label="Жанры"></section>
 
-    <!-- Переключатель: показывать только хорроры в любом разделе -->
-    <label id="horror-toggle">
-      <input id="horror-only" type="checkbox">
-      👻 Только хорроры
-    </label>
+    <div id="filters">
+      <!-- Период выхода игр: действует на все разделы, кроме поиска по названию -->
+      <label>
+        📅 Вышли за
+        <select id="period">
+          <option value="1">месяц</option>
+          <option value="3" selected>3 месяца</option>
+          <option value="6">6 месяцев</option>
+          <option value="12">год</option>
+          <option value="0">всё время</option>
+        </select>
+      </label>
+
+      <!-- Переключатель: показывать только хорроры в любом разделе -->
+      <label>
+        <input id="horror-only" type="checkbox">
+        👻 Только хорроры
+      </label>
+    </div>
 
     <h2 id="results-title">Новые хорроры</h2>
     <p id="status"></p>

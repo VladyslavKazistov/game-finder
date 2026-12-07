@@ -11,13 +11,24 @@ const loadMoreBtn = document.getElementById("load-more");
 const searchForm = document.getElementById("search-form");
 const searchInput = document.getElementById("search-input");
 const horrorOnly = document.getElementById("horror-only");
+const periodSelect = document.getElementById("period");
 
 // В RAWG «хоррор» — это не жанр, а тег. Его код: horror
 const HORROR_TAG = "horror";
 
-// Что сейчас показано: заголовок и параметры запроса.
-// Нужно, чтобы при переключении «Только хорроры» перезагрузить тот же раздел.
-let current = null;
+// Слишком общие теги: по ним нельзя понять, похожи ли игры
+const GENERIC_TAGS = new Set([
+  "singleplayer", "multiplayer", "steam-achievements", "full-controller-support",
+  "steam-cloud", "steam-trading-cards", "steam-leaderboards", "partial-controller-support",
+  "controller", "achievements", "stats", "cooperative", "online-co-op", "co-op",
+  "steam-workshop", "in-app-purchases", "great-soundtrack", "early-access",
+  "free-to-play", "console", "exclusive", "true-exclusive", "steamvr-collectibles",
+  "online-multiplayer", "local-multiplayer", "split-screen", "pvp", "pve",
+]);
+
+// Что сейчас показано. Нужно, чтобы при смене фильтров перезагрузить тот же раздел.
+// Это функция без аргументов, которая заново показывает текущий раздел.
+let reloadCurrent = null;
 
 // Номер последнего запроса. Если пользователь быстро нажал две кнопки,
 // ответ на старый запрос может прийти позже, и его нужно проигнорировать.
@@ -25,6 +36,8 @@ let requestId = 0;
 
 // Адрес следующей страницы результатов (RAWG отдаёт игры порциями)
 let nextPageUrl = null;
+
+// ---------- Запросы к RAWG ----------
 
 // Делает запрос к RAWG и возвращает ответ в виде объекта
 async function rawg(path, params = {}) {
@@ -44,15 +57,47 @@ async function fetchJson(url) {
   return response.json();
 }
 
+// Даты для выбранного периода, например "2026-09-07,2026-12-07".
+// Если выбрано «всё время», возвращает null.
+function periodDates() {
+  const months = Number(periodSelect.value);
+  if (months === 0) return null;
+  const today = new Date();
+  const from = new Date();
+  from.setMonth(from.getMonth() - months);
+  const day = (date) => date.toISOString().slice(0, 10); // формат 2026-12-07
+  return day(from) + "," + day(today);
+}
+
+// Добавляет к запросу фильтры: период и «только хорроры»
+function withFilters(params, { usePeriod = true, forceHorror = false } = {}) {
+  const query = { page_size: 20, ...params };
+  const dates = periodDates();
+  if (usePeriod && dates) query.dates = dates;
+  if (forceHorror || horrorOnly.checked) query.tags = HORROR_TAG;
+  return query;
+}
+
+function isHorror(game) {
+  return (game.tags || []).some((tag) => tag.slug === HORROR_TAG);
+}
+
+// Ставит хорроры в начало списка, остальной порядок не меняется
+function horrorFirst(games) {
+  return [...games.filter(isHorror), ...games.filter((g) => !isHorror(g))];
+}
+
+// ---------- Кнопки разделов ----------
+
 // Загружает список жанров и рисует кнопку для каждого
 async function loadGenres() {
   // Сначала две особые кнопки: хорроры (наш приоритет) и новинки
-  addSectionButton("🎃 Хорроры", true, () => showGames("Новые хорроры", newReleaseParams(), true));
-  addSectionButton("🆕 Новинки", true, () => showGames("Новинки", newReleaseParams()));
+  addSectionButton("🎃 Хорроры", true, showHorror);
+  addSectionButton("🆕 Новинки", true, showNew);
 
   const data = await rawg("/genres");
   for (const genre of data.results) {
-    addSectionButton(genre.name, false, () => showGames("Жанр: " + genre.name, { genres: genre.slug }));
+    addSectionButton(genre.name, false, () => showGenre(genre));
   }
 }
 
@@ -70,40 +115,100 @@ function addSectionButton(text, special, onClick) {
   return button;
 }
 
-// Параметры для новинок: игры, вышедшие за последние 3 месяца,
-// самые популярные сверху
-function newReleaseParams() {
-  const today = new Date();
-  const from = new Date();
-  from.setMonth(from.getMonth() - 3);
-  const day = (date) => date.toISOString().slice(0, 10); // формат 2026-12-07
-  return { dates: day(from) + "," + day(today), ordering: "-added" };
-}
-
-// Подсвечивает выбранный жанр
+// Подсвечивает выбранный раздел
 function setActiveGenre(activeButton) {
   for (const button of genresEl.querySelectorAll(".genre")) {
     button.classList.toggle("active", button === activeButton);
   }
 }
 
-// Очищает список и загружает первую порцию игр.
-// alwaysHorror = true: раздел «Хорроры», он всегда только про хорроры.
-async function showGames(title, params, alwaysHorror = false) {
-  current = { title, params, alwaysHorror };
-  const query = { page_size: 20, ...params };
-  if (alwaysHorror || horrorOnly.checked) {
-    query.tags = HORROR_TAG;
-    if (!alwaysHorror) title += " · только хорроры";
+// ---------- Разделы ----------
+
+function showHorror() {
+  reloadCurrent = showHorror;
+  showGames("Хорроры", withFilters({ ordering: "-added" }, { forceHorror: true }));
+}
+
+function showNew() {
+  reloadCurrent = showNew;
+  showGames("Новинки", withFilters({ ordering: "-added" }));
+}
+
+function showGenre(genre) {
+  reloadCurrent = () => showGenre(genre);
+  showGames("Жанр: " + genre.name, withFilters({ genres: genre.slug, ordering: "-added" }));
+}
+
+// Поиск по названию: период не учитываем, чтобы находились и старые игры
+function showSearch(text) {
+  reloadCurrent = () => showSearch(text);
+  showGames("Поиск: " + text, withFilters({ search: text }, { usePeriod: false }));
+}
+
+// Похожие игры: берём самые характерные теги выбранной игры,
+// ищем игры с этими тегами и сортируем по числу совпадений
+async function showSimilar(game) {
+  reloadCurrent = () => showSimilar(game);
+  setActiveGenre(null);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  const myId = startLoading("Похожие на «" + game.name + "»");
+
+  try {
+    // Полная информация об игре: в ней есть все теги и жанры
+    const details = await rawg("/games/" + game.id);
+    const tags = (details.tags || [])
+      .filter((tag) => tag.language === "eng" && !GENERIC_TAGS.has(tag.slug))
+      .slice(0, 6)
+      .map((tag) => tag.slug);
+    const genres = (details.genres || []).map((g) => g.slug);
+
+    if (tags.length === 0 && genres.length === 0) {
+      if (myId === requestId) statusEl.textContent = "У этой игры слишком мало данных для подбора.";
+      return;
+    }
+
+    // Теги через запятую RAWG понимает как «любой из них»
+    const params = { page_size: 40, ordering: "-added" };
+    if (tags.length) params.tags = tags.join(",");
+    else params.genres = genres.join(",");
+    const query = withFilters(params);
+    if (horrorOnly.checked) query.tags = HORROR_TAG + (tags.length ? "," + tags.join(",") : "");
+
+    const data = await rawg("/games", query);
+    if (myId !== requestId) return;
+
+    // Считаем, сколько общих тегов и жанров у каждой игры с выбранной
+    const score = (g) =>
+      (g.tags || []).filter((t) => tags.includes(t.slug)).length +
+      (g.genres || []).filter((x) => genres.includes(x.slug)).length;
+
+    let games = data.results.filter((g) => g.id !== game.id);
+    if (horrorOnly.checked) games = games.filter(isHorror);
+    games.sort((a, b) => (isHorror(b) - isHorror(a)) || (score(b) - score(a)));
+
+    renderGames(games, null);
+  } catch (error) {
+    if (myId === requestId) statusEl.textContent = "Не удалось загрузить игры. " + error.message;
   }
+}
+
+// ---------- Вывод игр ----------
+
+// Очищает список и пишет «Загрузка…». Возвращает номер запроса.
+function startLoading(title) {
   titleEl.textContent = title;
   gamesEl.innerHTML = "";
   loadMoreBtn.hidden = true;
   statusEl.textContent = "Загрузка…";
-  const myId = ++requestId;
+  return ++requestId;
+}
+
+// Очищает список и загружает первую порцию игр
+async function showGames(title, query) {
+  const myId = startLoading(title);
   try {
     const data = await rawg("/games", query);
-    if (myId === requestId) addGames(data);
+    if (myId === requestId) renderGames(data.results, data.next);
   } catch (error) {
     if (myId === requestId) statusEl.textContent = "Не удалось загрузить игры. " + error.message;
   }
@@ -115,30 +220,35 @@ async function loadMore() {
   const myId = requestId;
   try {
     const data = await fetchJson(nextPageUrl);
-    if (myId === requestId) addGames(data);
+    if (myId === requestId) renderGames(data.results, data.next);
   } catch (error) {
     statusEl.textContent = "Не удалось загрузить игры. " + error.message;
   }
   loadMoreBtn.disabled = false;
 }
 
-// Добавляет карточки игр на страницу
-function addGames(data) {
-  statusEl.textContent = data.count === 0 ? "Ничего не найдено." : "";
-  for (const game of data.results) {
+// Добавляет карточки игр на страницу (хорроры первыми)
+function renderGames(games, next) {
+  const noGamesYet = gamesEl.children.length === 0;
+  statusEl.textContent = noGamesYet && games.length === 0
+    ? "Ничего не найдено. Попробуйте выбрать период побольше."
+    : "";
+  for (const game of horrorFirst(games)) {
     gamesEl.appendChild(createCard(game));
   }
-  nextPageUrl = data.next;
-  loadMoreBtn.hidden = !nextPageUrl;
+  nextPageUrl = next;
+  loadMoreBtn.hidden = !next;
 }
 
-// Создаёт одну карточку: картинка, название, год и рейтинг
+// Создаёт одну карточку: картинка, название, дата, рейтинг и кнопка «Похожие»
 function createCard(game) {
-  const card = document.createElement("a");
-  card.className = "card";
-  card.href = "https://rawg.io/games/" + game.slug;
-  card.target = "_blank";
-  card.rel = "noopener";
+  const card = document.createElement("div");
+  card.className = isHorror(game) ? "card horror" : "card";
+
+  const link = document.createElement("a");
+  link.href = "https://rawg.io/games/" + game.slug;
+  link.target = "_blank";
+  link.rel = "noopener";
 
   const img = document.createElement("img");
   img.loading = "lazy"; // картинка грузится, только когда видна на экране
@@ -149,37 +259,50 @@ function createCard(game) {
   body.className = "card-body";
 
   const name = document.createElement("h3");
-  name.textContent = game.name;
+  name.textContent = (isHorror(game) ? "🎃 " : "") + game.name;
 
   const meta = document.createElement("div");
   meta.className = "meta";
-  const year = game.released ? game.released.slice(0, 4) : "год неизвестен";
-  meta.textContent = year + " · ★ " + (game.rating || "—");
+  const date = game.released ? formatDate(game.released) : "дата неизвестна";
+  meta.textContent = date + " · ★ " + (game.rating || "—");
 
   body.append(name, meta);
-  card.append(img, body);
+  link.append(img, body);
+
+  const similarBtn = document.createElement("button");
+  similarBtn.className = "similar-btn";
+  similarBtn.textContent = "🔍 Похожие";
+  similarBtn.addEventListener("click", () => showSimilar(game));
+
+  card.append(link, similarBtn);
   return card;
 }
+
+// "2026-11-20" → "20 нояб. 2026 г."
+function formatDate(text) {
+  return new Date(text).toLocaleDateString("ru-RU", { day: "numeric", month: "short", year: "numeric" });
+}
+
+// ---------- Обработчики ----------
 
 // Поиск по названию
 searchForm.addEventListener("submit", (event) => {
   event.preventDefault(); // не перезагружать страницу
-  const query = searchInput.value.trim();
-  if (!query) return;
+  const text = searchInput.value.trim();
+  if (!text) return;
   setActiveGenre(null);
-  showGames("Поиск: " + query, { search: query });
+  showSearch(text);
 });
 
 loadMoreBtn.addEventListener("click", loadMore);
 
-// Переключатель «Только хорроры»: перезагружаем текущий раздел с ним или без
-horrorOnly.addEventListener("change", () => {
-  if (current) showGames(current.title, current.params, current.alwaysHorror);
-});
+// При смене фильтров перезагружаем текущий раздел
+horrorOnly.addEventListener("change", () => reloadCurrent && reloadCurrent());
+periodSelect.addEventListener("change", () => reloadCurrent && reloadCurrent());
 
-// Старт: кнопки разделов и новые хорроры на главной
+// Старт: кнопки разделов и хорроры на главной
 loadGenres().catch(() => {
   genresEl.append(" Не удалось загрузить жанры. Проверьте ключ в config.js.");
 });
 setActiveGenre(genresEl.querySelector(".genre"));
-showGames("Новые хорроры", newReleaseParams(), true);
+showHorror();

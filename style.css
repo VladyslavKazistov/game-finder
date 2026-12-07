@@ -65,16 +65,17 @@ main { padding: 16px; max-width: 1100px; margin: 0 auto; }
 .genre.special { background: #5a1f2b; }
 .genre.special.active { background: #c0304a; }
 
-#horror-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+#filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
   margin-top: 8px;
   font-size: 0.95rem;
-  cursor: pointer;
 }
 
-#horror-toggle input { width: 18px; height: 18px; }
+#filters label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+#filters input { width: 18px; height: 18px; }
+#filters select { padding: 6px; font-size: 0.95rem; border-radius: 6px; }
 
 /* Сетка карточек: столько колонок, сколько помещается */
 #games {
@@ -87,8 +88,20 @@ main { padding: 16px; max-width: 1100px; margin: 0 auto; }
   background: #23252d;
   border-radius: 10px;
   overflow: hidden;
-  text-decoration: none;
-  color: inherit;
+  display: flex;
+  flex-direction: column;
+}
+
+.card > a { text-decoration: none; color: inherit; }
+
+/* Хорроры выделены красной рамкой */
+.card.horror { outline: 2px solid #c0304a; }
+
+.similar-btn {
+  margin: auto 10px 10px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  background: #2b2d36;
 }
 
 .card img {
