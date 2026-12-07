@@ -136,6 +136,8 @@ function isHorror(game) {
 // Убираем игры с низкой оценкой. Если оценок нет, игру оставляем:
 // у свежих новинок оценок почти не бывает (их отсеет фильтр «малоизвестные»).
 function passesRating(game) {
+  // Если подключены оценки Steam, игры из Steam оценивает Steam (см. applySteamReviews)
+  if (STEAM_PROXY_URL && isOnSteam(game)) return true;
   const min = Number(minRatingSelect.value);
   return !game.rating || game.rating >= min;
 }
@@ -146,6 +148,75 @@ function passesPopularity(game) {
 
 function passesFilters(game) {
   return passesRating(game) && passesPopularity(game) && (!horrorOnly.checked || isHorror(game));
+}
+
+function isOnSteam(game) {
+  return (game.stores || []).some((s) => s.store.id === STEAM_STORE_ID);
+}
+
+// ---------- Оценки Steam ----------
+
+// Номер игры в Steam (appid). Узнаём его у RAWG один раз и запоминаем.
+async function getSteamAppId(game) {
+  const cacheKey = "steamid:" + game.id;
+  const cached = localStorage.getItem(cacheKey);
+  if (cached !== null) return cached || null;
+
+  const data = await rawg("/games/" + game.id + "/stores");
+  const steam = data.results.find((s) => s.store_id === STEAM_STORE_ID && s.url);
+  const match = steam && steam.url.match(/\/app\/(\d+)/);
+  const appid = match ? match[1] : "";
+  localStorage.setItem(cacheKey, appid);
+  return appid || null;
+}
+
+// Минимальный процент положительных отзывов Steam для выбранного порога рейтинга
+function minSteamPercent() {
+  const map = { "0": 0, "3": 60, "3.5": 70, "4": 80 };
+  return map[minRatingSelect.value] ?? 0;
+}
+
+// Подгружает отзывы Steam для показанных карточек: дописывает их на карточку
+// и убирает игры с плохими отзывами. cards — список пар { game, card, meta }.
+async function applySteamReviews(cards, myId) {
+  if (!STEAM_PROXY_URL) return;
+  const steamCards = cards.filter((c) => isOnSteam(c.game));
+  if (steamCards.length === 0) return;
+
+  // Узнаём номера игр в Steam (не больше 6 запросов одновременно)
+  for (let i = 0; i < steamCards.length; i += 6) {
+    await Promise.all(steamCards.slice(i, i + 6).map(async (c) => {
+      c.appid = await getSteamAppId(c.game).catch(() => null);
+    }));
+  }
+  if (myId !== requestId) return;
+
+  const appids = steamCards.map((c) => c.appid).filter(Boolean);
+  if (appids.length === 0) return;
+  let reviews;
+  try {
+    reviews = await fetchJson(STEAM_PROXY_URL + "/?appids=" + appids.join(","));
+  } catch {
+    return; // посредник не ответил — просто остаёмся с оценками RAWG
+  }
+  if (myId !== requestId) return;
+
+  const minPercent = minSteamPercent();
+  for (const c of steamCards) {
+    const r = c.appid && reviews[c.appid];
+    if (!r) continue;
+    // Мало отзывов — показываем, но не судим по ним
+    if (r.total >= 10 && r.percent < minPercent) {
+      c.card.remove();
+      continue;
+    }
+    c.steamLine.textContent = r.total
+      ? "Steam: " + r.percent + "% 👍 (" + r.total + " отз.)"
+      : "Steam: отзывов пока нет";
+  }
+  if (gamesEl.children.length === 0) {
+    statusEl.textContent = "Ничего подходящего. Попробуйте выбрать период побольше или снять фильтры.";
+  }
 }
 
 // Ставит хорроры в начало списка, остальной порядок не меняется
@@ -402,11 +473,15 @@ function renderGames(games, next, options = {}) {
   statusEl.textContent = noGamesYet && games.length === 0
     ? "Ничего подходящего. Попробуйте выбрать период побольше или снять фильтры."
     : "";
+  const cards = [];
   for (const game of games) {
-    gamesEl.appendChild(createCard(game));
+    const card = createCard(game);
+    gamesEl.appendChild(card);
+    cards.push({ game, card, steamLine: card.querySelector(".steam") });
   }
   nextPageUrl = next;
   loadMoreBtn.hidden = !next;
+  applySteamReviews(cards, requestId);
 }
 
 // Создаёт одну карточку: картинка, название, дата, рейтинг и кнопки
@@ -441,8 +516,14 @@ function createCard(game) {
   const rating = game.rating
     ? "★ " + game.rating + " (" + game.ratings_count + " оц.)"
     : "★ нет оценок";
-  const onSteam = (game.stores || []).some((s) => s.store.id === STEAM_STORE_ID);
-  meta.textContent = date + " · " + rating + (onSteam ? " · Steam" : "");
+  meta.textContent = date + " · " + rating;
+
+  // Строка для отзывов Steam: заполнится, когда они загрузятся
+  const steamLine = document.createElement("div");
+  steamLine.className = "steam";
+  if (isOnSteam(game)) steamLine.textContent = STEAM_PROXY_URL ? "Steam: загрузка…" : "Есть в Steam";
+  meta.appendChild(steamLine);
+
   if (game.match) {
     const match = document.createElement("div");
     match.className = "match";
@@ -481,12 +562,10 @@ async function openInSteam(game) {
   const tab = window.open("", "_blank");
   const steamSearch = "https://store.steampowered.com/search/?term=" + encodeURIComponent(game.name);
   let url = "https://rawg.io/games/" + game.slug;
-  const onSteam = (game.stores || []).some((s) => s.store.id === STEAM_STORE_ID);
-  if (onSteam) {
+  if (isOnSteam(game)) {
     try {
-      const data = await rawg("/games/" + game.id + "/stores");
-      const steam = data.results.find((s) => s.store_id === STEAM_STORE_ID && s.url);
-      url = steam ? steam.url : steamSearch;
+      const appid = await getSteamAppId(game);
+      url = appid ? "https://store.steampowered.com/app/" + appid : steamSearch;
     } catch {
       url = steamSearch;
     }
