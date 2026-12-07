@@ -5,7 +5,7 @@
   <!-- Эта строка делает сайт удобным на телефоне -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Поиск игр</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header>
@@ -18,7 +18,7 @@
   </header>
 
   <main>
-    <!-- Сюда JavaScript добавит кнопки: сначала «Хорроры» и «Новинки», потом жанры -->
+    <!-- Сюда JavaScript добавит кнопки: сначала «Мой вкус», «Хорроры» и «Новинки», потом жанры -->
     <section id="genres" aria-label="Жанры"></section>
 
     <div id="filters">
@@ -27,9 +27,10 @@
         📅 Вышли за
         <select id="period">
           <option value="1">месяц</option>
-          <option value="3" selected>3 месяца</option>
+          <option value="3">3 месяца</option>
           <option value="6">6 месяцев</option>
           <option value="12">год</option>
+          <option value="24" selected>2 года</option>
           <option value="0">всё время</option>
         </select>
       </label>
@@ -45,6 +46,12 @@
         </select>
       </label>
 
+      <!-- Скрывать игры, которые почти никто не добавил себе (обычно это мелкие поделки) -->
+      <label>
+        <input id="hide-obscure" type="checkbox" checked>
+        🧹 Скрывать малоизвестные
+      </label>
+
       <!-- Переключатель: показывать только хорроры в любом разделе -->
       <label>
         <input id="horror-only" type="checkbox">
@@ -52,7 +59,10 @@
       </label>
     </div>
 
-    <h2 id="results-title">Новые хорроры</h2>
+    <h2 id="results-title">Мой вкус</h2>
+
+    <!-- Список любимых игр. Виден только в разделе «Мой вкус» -->
+    <section id="favorites" hidden></section>
     <p id="status"></p>
 
     <!-- Сюда JavaScript добавит карточки игр -->
@@ -65,8 +75,8 @@
     Данные об играх: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a>
   </footer>
 
-  <!-- Сначала ключ, потом основной код. ?v=5 — номер версии: меняйте его после правок, чтобы браузер не брал старый файл из кэша -->
-  <script src="config.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <!-- Сначала ключ, потом основной код. ?v=6 — номер версии: меняйте его после правок, чтобы браузер не брал старый файл из кэша -->
+  <script src="config.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

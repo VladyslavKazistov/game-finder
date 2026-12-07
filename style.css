@@ -97,12 +97,25 @@ main { padding: 16px; max-width: 1100px; margin: 0 auto; }
 /* Хорроры выделены красной рамкой */
 .card.horror { outline: 2px solid #c0304a; }
 
-.similar-btn {
-  margin: auto 10px 10px;
-  padding: 6px 10px;
+.card-actions { display: flex; gap: 6px; margin: auto 10px 10px; }
+
+.card-actions button {
+  flex: 1;
+  padding: 6px 8px;
   font-size: 0.85rem;
   background: #2b2d36;
 }
+
+.card-actions .fav-btn { flex: 0 0 auto; }
+.card-actions .fav-btn.on { background: #c0304a; }
+
+.match { color: #7fd47f; }
+
+/* Список любимых игр */
+#favorites { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; font-size: 0.85rem; }
+#favorites .fav-chip { background: #2b2d36; border-radius: 999px; padding: 4px 6px 4px 12px; display: inline-flex; align-items: center; gap: 4px; }
+#favorites .fav-chip button { background: none; padding: 0 6px; font-size: 1rem; color: #aaa; }
+#favorites .hint { color: #888; width: 100%; }
 
 .card img {
   width: 100%;
