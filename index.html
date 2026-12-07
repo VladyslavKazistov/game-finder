@@ -5,7 +5,7 @@
   <!-- Эта строка делает сайт удобным на телефоне -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Поиск игр</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header>
@@ -34,6 +34,17 @@
         </select>
       </label>
 
+      <!-- Минимальный рейтинг. Игры без оценок (часто новинки) не скрываем -->
+      <label>
+        ⭐ Рейтинг от
+        <select id="min-rating">
+          <option value="0">любой</option>
+          <option value="3" selected>3</option>
+          <option value="3.5">3.5</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+
       <!-- Переключатель: показывать только хорроры в любом разделе -->
       <label>
         <input id="horror-only" type="checkbox">
@@ -54,8 +65,8 @@
     Данные об играх: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a>
   </footer>
 
-  <!-- Сначала ключ, потом основной код. ?v=4 — номер версии: меняйте его после правок, чтобы браузер не брал старый файл из кэша -->
-  <script src="config.js?v=4"></script>
-  <script src="app.js?v=4"></script>
+  <!-- Сначала ключ, потом основной код. ?v=5 — номер версии: меняйте его после правок, чтобы браузер не брал старый файл из кэша -->
+  <script src="config.js?v=5"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

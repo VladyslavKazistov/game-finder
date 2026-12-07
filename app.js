@@ -12,6 +12,10 @@ const searchForm = document.getElementById("search-form");
 const searchInput = document.getElementById("search-input");
 const horrorOnly = document.getElementById("horror-only");
 const periodSelect = document.getElementById("period");
+const minRatingSelect = document.getElementById("min-rating");
+
+// Номер магазина Steam в базе RAWG
+const STEAM_STORE_ID = 1;
 
 // В RAWG «хоррор» — это не жанр, а тег. Его код: horror
 const HORROR_TAG = "horror";
@@ -80,6 +84,13 @@ function withFilters(params, { usePeriod = true, forceHorror = false } = {}) {
 
 function isHorror(game) {
   return (game.tags || []).some((tag) => tag.slug === HORROR_TAG);
+}
+
+// Убирает игры с низким рейтингом. Рейтинг RAWG — средняя оценка игроков от 1 до 5.
+// Если оценок нет (rating = 0), игру оставляем: у свежих новинок оценок почти не бывает.
+function passesRating(game) {
+  const min = Number(minRatingSelect.value);
+  return !game.rating || game.rating >= min;
 }
 
 // Ставит хорроры в начало списка, остальной порядок не меняется
@@ -229,6 +240,7 @@ async function loadMore() {
 
 // Добавляет карточки игр на страницу (хорроры первыми)
 function renderGames(games, next) {
+  games = games.filter(passesRating);
   const noGamesYet = gamesEl.children.length === 0;
   statusEl.textContent = noGamesYet && games.length === 0
     ? "Ничего не найдено. Попробуйте выбрать период побольше."
@@ -245,10 +257,15 @@ function createCard(game) {
   const card = document.createElement("div");
   card.className = isHorror(game) ? "card horror" : "card";
 
+  // По клику открываем игру в Steam (если её там нет — на сайте RAWG)
   const link = document.createElement("a");
   link.href = "https://rawg.io/games/" + game.slug;
   link.target = "_blank";
   link.rel = "noopener";
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    openInSteam(game);
+  });
 
   const img = document.createElement("img");
   img.loading = "lazy"; // картинка грузится, только когда видна на экране
@@ -264,7 +281,11 @@ function createCard(game) {
   const meta = document.createElement("div");
   meta.className = "meta";
   const date = game.released ? formatDate(game.released) : "дата неизвестна";
-  meta.textContent = date + " · ★ " + (game.rating || "—");
+  const rating = game.rating
+    ? "★ " + game.rating + " (" + game.ratings_count + " оц.)"
+    : "★ нет оценок";
+  const onSteam = (game.stores || []).some((s) => s.store.id === STEAM_STORE_ID);
+  meta.textContent = date + " · " + rating + (onSteam ? " · Steam" : "");
 
   body.append(name, meta);
   link.append(img, body);
@@ -276,6 +297,28 @@ function createCard(game) {
 
   card.append(link, similarBtn);
   return card;
+}
+
+// Открывает страницу игры в Steam в новой вкладке
+async function openInSteam(game) {
+  // Вкладку открываем сразу, иначе браузер может её заблокировать как всплывающее окно.
+  // Адрес подставим, когда узнаем ссылку на Steam.
+  const tab = window.open("", "_blank");
+  let url = "https://rawg.io/games/" + game.slug;
+  const onSteam = (game.stores || []).some((s) => s.store.id === STEAM_STORE_ID);
+  if (onSteam) {
+    try {
+      const data = await rawg("/games/" + game.id + "/stores");
+      const steam = data.results.find((s) => s.store_id === STEAM_STORE_ID && s.url);
+      url = steam
+        ? steam.url
+        : "https://store.steampowered.com/search/?term=" + encodeURIComponent(game.name);
+    } catch {
+      url = "https://store.steampowered.com/search/?term=" + encodeURIComponent(game.name);
+    }
+  }
+  if (tab) tab.location.href = url;
+  else window.location.href = url; // если вкладку всё-таки заблокировали
 }
 
 // "2026-11-20" → "20 нояб. 2026 г."
@@ -299,6 +342,7 @@ loadMoreBtn.addEventListener("click", loadMore);
 // При смене фильтров перезагружаем текущий раздел
 horrorOnly.addEventListener("change", () => reloadCurrent && reloadCurrent());
 periodSelect.addEventListener("change", () => reloadCurrent && reloadCurrent());
+minRatingSelect.addEventListener("change", () => reloadCurrent && reloadCurrent());
 
 // Старт: кнопки разделов и хорроры на главной
 loadGenres().catch(() => {
