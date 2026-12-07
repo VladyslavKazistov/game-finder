@@ -19,6 +19,10 @@ const HORROR_TAG = "horror";
 // Нужно, чтобы при переключении «Только хорроры» перезагрузить тот же раздел.
 let current = null;
 
+// Номер последнего запроса. Если пользователь быстро нажал две кнопки,
+// ответ на старый запрос может прийти позже, и его нужно проигнорировать.
+let requestId = 0;
+
 // Адрес следующей страницы результатов (RAWG отдаёт игры порциями)
 let nextPageUrl = null;
 
@@ -96,19 +100,22 @@ async function showGames(title, params, alwaysHorror = false) {
   gamesEl.innerHTML = "";
   loadMoreBtn.hidden = true;
   statusEl.textContent = "Загрузка…";
+  const myId = ++requestId;
   try {
     const data = await rawg("/games", query);
-    addGames(data);
+    if (myId === requestId) addGames(data);
   } catch (error) {
-    statusEl.textContent = "Не удалось загрузить игры. " + error.message;
+    if (myId === requestId) statusEl.textContent = "Не удалось загрузить игры. " + error.message;
   }
 }
 
 // Догружает следующую порцию игр
 async function loadMore() {
   loadMoreBtn.disabled = true;
+  const myId = requestId;
   try {
-    addGames(await fetchJson(nextPageUrl));
+    const data = await fetchJson(nextPageUrl);
+    if (myId === requestId) addGames(data);
   } catch (error) {
     statusEl.textContent = "Не удалось загрузить игры. " + error.message;
   }
